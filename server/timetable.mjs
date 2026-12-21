@@ -16,9 +16,14 @@ export function timetable(api,db){
   if(!db.prepare('DELETE FROM slots WHERE id=?').run(id(req.params.id)).changes)fail(404)
   res.json({ok:true})
  })
- const events=db.prepare('SELECT e.*,r.going,(SELECT COUNT(*) FROM event_rsvps WHERE event=e.id AND going=1) attendees FROM events e LEFT JOIN event_rsvps r ON r.event=e.id AND r.student=? ORDER BY starts')
+ const eventSql='SELECT e.*,r.going,(SELECT COUNT(*) FROM event_rsvps WHERE event=e.id AND going=1) attendees FROM events e LEFT JOIN event_rsvps r ON r.event=e.id AND r.student=?'
+ const events=db.prepare(eventSql+' ORDER BY starts')
  api.get('/events',(req,res)=>res.json(events.all(req.user.id)))
- api.get('/events/:id',(req,res)=>res.json(events.all(req.user.id).find(e=>e.id===id(req.params.id))||fail(404)))
+ api.get('/events/:id',(req,res)=>{
+  const key=id(req.params.id)
+  const row=db.prepare(eventSql+' WHERE e.id=?').get(req.user.id,key)
+  res.json(row||fail(404))
+ })
  function save(req,res){
   const b=req.body,time=str(b.starts,16)
   if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(time)||!Number.isFinite(Date.parse(time+'Z'))||new Date(time+'Z').toISOString().slice(0,16)!==time)fail(400,'اكتب التاريخ والوقت مثل 2027-05-20T14:00')
